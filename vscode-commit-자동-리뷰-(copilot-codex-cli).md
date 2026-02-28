@@ -5,34 +5,62 @@
 ```bash
 #!/bin/bash
 
-# 리뷰 프롬프트
-REVIEW_PROMPT="내 마지막 커밋 변경사항에 대한 리뷰를 해줘. 커밋에 포함된 내용 위주로 리뷰해주고, 버그를 중점적으로 찾아줘. 응답은 markdown으로."
+################################################################################
+# 설정
+################################################################################
 
-# 저장할 파일 경로 결정
+# 모델 설정
+# LARGE_MODEL_LINE_THRESHOLD 이상의 변경이 있으면 대형 모델 사용, 그렇지 않으면 기본 모델 사용
+
+# AGENT="copilot"
+# DEFAULT_MODEL="gpt-5-mini"
+# LARGE_CHANGE_MODEL="gpt-5.1-codex-mini"
+# LARGE_MODEL_LINE_THRESHOLD=50
+
+AGENT="codex"
+DEFAULT_MODEL="gpt-5.3-codex"
+LARGE_CHANGE_MODEL="gpt-5.3-codex"
+LARGE_MODEL_LINE_THRESHOLD=50
+
+# 유지할 리뷰 개수
+KEEP_COUNT=10
+
+# 사용할 디렉토리 및 파일명
+REVIEW_DIR=".review"
+PROMPT_FILE_NAME="prompt.md"
+REVIEW_FILE_PREFIX="REVIEW"
+
+# 리뷰 프롬프트 (프롬프트 파일 없을 때 사용되는 기본값)
+DEFAULT_REVIEW_PROMPT="내 마지막 커밋 변경사항에 대한 리뷰를 해줘. 커밋에 포함된 내용 위주로 리뷰해주고, 버그를 중점적으로 찾아줘."
+
+# 리뷰 생략할 커밋 메시지 (아래 내용이 포함되는 경우 리뷰 생략)
+SKIP_COMMIT_KEYWORD="--wip--"
+
+
+################################################################################
+# 실행
+################################################################################
+
 REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+PROMPT_FILE="$REPO_ROOT/$REVIEW_DIR/$PROMPT_FILE_NAME"
+
+if [ -f "$PROMPT_FILE" ]; then
+    REVIEW_PROMPT=$(cat "$PROMPT_FILE")
+else
+    REVIEW_PROMPT="$DEFAULT_REVIEW_PROMPT"
+fi
+
 COMMIT_ID=$(git rev-parse --short HEAD 2>/dev/null || echo "unknown")
 TS=$(date +"%y%m%d-%H%M")
 
-REVIEW_DIR="$REPO_ROOT/.review"
+REVIEW_DIR="$REPO_ROOT/$REVIEW_DIR"
 mkdir -p "$REVIEW_DIR"
 
-REVIEW_FILE_PATH="$REVIEW_DIR/REVIEW-$TS-$COMMIT_ID.md"
-
-# 유지할 최근 리뷰 개수
-KEEP_COUNT=10
+REVIEW_FILE_PATH="$REVIEW_DIR/$REVIEW_FILE_PREFIX-$TS-$COMMIT_ID.md"
 
 # 마지막 커밋의 추가+삭제된 라인 수 합산
 CHANGED_LINES=$(git show --numstat --pretty="" HEAD 2>/dev/null | awk '{a+=$1; d+=$2} END {print a+d+0}')
 CHANGED_LINES=${CHANGED_LINES:-0}
-
-# 모델 설정
-# LARGE_MODEL_LINE_THRESHOLD 이상의 변경이 있으면 대형 모델 사용, 그렇지 않으면 기본 모델 사용
-AGENT="codex"
-# DEFAULT_MODEL="gpt-5-mini"
-# LARGE_CHANGE_MODEL="gpt-5.1-codex-mini"
-DEFAULT_MODEL="gpt-5.3-codex"
-LARGE_CHANGE_MODEL="gpt-5.3-codex"
-LARGE_MODEL_LINE_THRESHOLD=50
 
 case "${AGENT,,}" in
     copilot|codex) ;; 
@@ -51,8 +79,8 @@ fi
 
 # WIP 커밋이면 리뷰 생략
 COMMIT_MSG=$(git log -1 --pretty=%B 2>/dev/null || true)
-if echo "$COMMIT_MSG" | grep -qi -- '--wip--'; then
-    echo 'WIP commit detected; skipping Copilot review.'
+if echo "$COMMIT_MSG" | grep -qi -- "$SKIP_COMMIT_KEYWORD"; then
+    echo "$SKIP_COMMIT_KEYWORD commit message detected; skipping Copilot review."
     exit 0
 fi
 
@@ -83,15 +111,15 @@ elif [ "${AGENT,,}" = "codex" ]; then
 fi
 
 AGENT_PID=$!
-echo "<!-- Agent PID: $AGENT_PID (강제 종료: kill -9 -- -$AGENT_PID) -->" >> "$REVIEW_FILE_PATH"
+echo "<!-- Agent PID: $AGENT_PID (stop agent: \`kill -9 -- -$AGENT_PID\`) -->" >> "$REVIEW_FILE_PATH"
 echo "" >> "$REVIEW_FILE_PATH"
 
 # 최신 KEEP_COUNT개의 리뷰만 보관
 {
 	# count 확인 및 삭제
-	total=$(find "$REVIEW_DIR" -maxdepth 1 -type f -name 'REVIEW-*.md' | wc -l)
+	total=$(find "$REVIEW_DIR" -maxdepth 1 -type f -name "$REVIEW_FILE_PREFIX-*.md" | wc -l)
 	if [ "$total" -gt "$KEEP_COUNT" ]; then
-		find "$REVIEW_DIR" -maxdepth 1 -type f -name 'REVIEW-*.md' -printf '%T@ %p\n' | sort -rn | awk -v keep="$KEEP_COUNT" 'NR>keep{print $2}' | xargs -r rm -f
+		find "$REVIEW_DIR" -maxdepth 1 -type f -name "$REVIEW_FILE_PREFIX-*.md" -printf '%T@ %p\n' | sort -rn | awk -v keep="$KEEP_COUNT" 'NR>keep{print $2}' | xargs -r rm -f
 	fi
 } &
 
