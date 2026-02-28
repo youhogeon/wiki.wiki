@@ -5,6 +5,9 @@
 ```bash
 #!/bin/bash
 
+# 리뷰 프롬프트
+REVIEW_PROMPT="내 마지막 커밋 변경사항에 대한 리뷰를 해줘. 커밋에 포함된 내용 위주로 리뷰해주고, 버그를 중점적으로 찾아줘. 응답은 markdown으로."
+
 # 저장할 파일 경로 결정
 REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 COMMIT_ID=$(git rev-parse --short HEAD 2>/dev/null || echo "unknown")
@@ -24,9 +27,20 @@ CHANGED_LINES=${CHANGED_LINES:-0}
 
 # 모델 설정
 # LARGE_MODEL_LINE_THRESHOLD 이상의 변경이 있으면 대형 모델 사용, 그렇지 않으면 기본 모델 사용
-DEFAULT_MODEL="gpt-5-mini"
-LARGE_CHANGE_MODEL="gpt-5.1-codex-mini"
+AGENT="codex"
+# DEFAULT_MODEL="gpt-5-mini"
+# LARGE_CHANGE_MODEL="gpt-5.1-codex-mini"
+DEFAULT_MODEL="gpt-5.3-codex"
+LARGE_CHANGE_MODEL="gpt-5.3-codex"
 LARGE_MODEL_LINE_THRESHOLD=50
+
+case "${AGENT,,}" in
+    copilot|codex) ;; 
+    *)
+        echo "Invalid AGENT value: '$AGENT'. Must be 'copilot' or 'codex'." >&2
+        exit 1
+        ;;
+esac
 
 # N줄 이상 변경이면 대형 모델 사용
 if [ "$CHANGED_LINES" -ge "$LARGE_MODEL_LINE_THRESHOLD" ]; then
@@ -60,10 +74,14 @@ echo '------------------------------------------------'
 # 에디터로 최종 파일 열기
 code "$REVIEW_FILE_PATH"
 
-# copilot을 완전히 분리(detach) 실행해서, 블로킹되지 않도록 실행
-# 리뷰 종료 후에도 에디터로 열기
-setsid nohup bash -c "copilot --model \"$MODEL\" -p '내 마지막 커밋 변경사항에 대한 리뷰를 해줘. 커밋에 포함된 내용 위주로 리뷰해주고, 버그를 중점적으로 찾아줘. 응답은 markdown으로.' >> \"$REVIEW_FILE_PATH\" 2>&1; code \"$REVIEW_FILE_PATH\"" >/dev/null 2>&1 &
 
+# 에이전트에 따라 분기해서 비동기(detached)로 실행
+# 리뷰 종료 후에도 에디터로 열기
+if [ "${AGENT,,}" = "copilot" ]; then
+    setsid nohup bash -c "copilot --model \"$MODEL\" -p '$REVIEW_PROMPT' >> \"$REVIEW_FILE_PATH\" 2>&1; code \"$REVIEW_FILE_PATH\"" >/dev/null 2>&1 &
+elif [ "${AGENT,,}" = "codex" ]; then
+    setsid nohup bash -c "codex exec --model \"$MODEL\" '$REVIEW_PROMPT' >> \"$REVIEW_FILE_PATH\" 2>&1; code \"$REVIEW_FILE_PATH\"" >/dev/null 2>&1 &
+fi
 
 # 최신 KEEP_COUNT개의 리뷰만 보관
 {
