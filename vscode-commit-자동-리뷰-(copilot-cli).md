@@ -1,3 +1,6 @@
+`.git/hooks/post-commit`에 아래 내용 입력
+(실행 권한(`chmod +x .git/hooks/post-commit`) 필요)
+
 ```
 #!/bin/bash
 
