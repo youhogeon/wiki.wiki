@@ -27,7 +27,7 @@ CHANGED_LINES=${CHANGED_LINES:-0}
 
 # 모델 설정
 # LARGE_MODEL_LINE_THRESHOLD 이상의 변경이 있으면 대형 모델 사용, 그렇지 않으면 기본 모델 사용
-AGENT="codex"
+AGENT="codex" # codex or copilot
 # DEFAULT_MODEL="gpt-5-mini"
 # LARGE_CHANGE_MODEL="gpt-5.1-codex-mini"
 DEFAULT_MODEL="gpt-5.3-codex"
