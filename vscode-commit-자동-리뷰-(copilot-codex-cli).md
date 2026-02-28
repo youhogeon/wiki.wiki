@@ -27,7 +27,7 @@ CHANGED_LINES=${CHANGED_LINES:-0}
 
 # 모델 설정
 # LARGE_MODEL_LINE_THRESHOLD 이상의 변경이 있으면 대형 모델 사용, 그렇지 않으면 기본 모델 사용
-AGENT="codex" # codex or copilot
+AGENT="codex"
 # DEFAULT_MODEL="gpt-5-mini"
 # LARGE_CHANGE_MODEL="gpt-5.1-codex-mini"
 DEFAULT_MODEL="gpt-5.3-codex"
@@ -77,9 +77,9 @@ code "$REVIEW_FILE_PATH"
 # 에이전트에 따라 분기해서 비동기(detached)로 실행
 # 리뷰 종료 후에도 에디터로 열기
 if [ "${AGENT,,}" = "copilot" ]; then
-    setsid nohup bash -c "copilot --model \"$MODEL\" -p '$REVIEW_PROMPT' >> \"$REVIEW_FILE_PATH\" 2>&1; code \"$REVIEW_FILE_PATH\"" >/dev/null 2>&1 &
+    setsid nohup bash -c "copilot --model \"$MODEL\" -p '$REVIEW_PROMPT' >> \"$REVIEW_FILE_PATH\" 2>&1; code --goto \"${REVIEW_FILE_PATH}:999999\"" >/dev/null 2>&1 &
 elif [ "${AGENT,,}" = "codex" ]; then
-    setsid nohup bash -c "codex exec --model \"$MODEL\" '$REVIEW_PROMPT' >> \"$REVIEW_FILE_PATH\" 2>&1; code \"$REVIEW_FILE_PATH\"" >/dev/null 2>&1 &
+    setsid nohup bash -c "codex exec --model \"$MODEL\" '$REVIEW_PROMPT' >> \"$REVIEW_FILE_PATH\" 2>&1; code --goto \"${REVIEW_FILE_PATH}:999999\"" >/dev/null 2>&1 &
 fi
 
 AGENT_PID=$!
