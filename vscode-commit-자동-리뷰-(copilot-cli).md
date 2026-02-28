@@ -2,7 +2,7 @@
 
 (실행 권한(`chmod +x .git/hooks/post-commit`) 필요)
 
-```
+```bash
 #!/bin/bash
 
 # 저장할 파일 경로 결정
