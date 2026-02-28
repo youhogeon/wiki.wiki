@@ -68,7 +68,6 @@ echo '------------------------------------------------'
     echo "<!-- Model: $MODEL -->"
     echo "<!-- Commit: $COMMIT_ID -->"
     echo "<!-- Commit message: $(git log -1 --pretty=%B 2>/dev/null || true) -->"
-    echo
 } > "$REVIEW_FILE_PATH"
 
 # 에디터로 최종 파일 열기
@@ -82,6 +81,10 @@ if [ "${AGENT,,}" = "copilot" ]; then
 elif [ "${AGENT,,}" = "codex" ]; then
     setsid nohup bash -c "codex exec --model \"$MODEL\" '$REVIEW_PROMPT' >> \"$REVIEW_FILE_PATH\" 2>&1; code \"$REVIEW_FILE_PATH\"" >/dev/null 2>&1 &
 fi
+
+AGENT_PID=$!
+echo "<!-- Agent PID: $AGENT_PID (강제 종료: kill -9 -- -$AGENT_PID) -->" >> "$REVIEW_FILE_PATH"
+echo "" >> "$REVIEW_FILE_PATH"
 
 # 최신 KEEP_COUNT개의 리뷰만 보관
 {
