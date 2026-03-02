@@ -42,7 +42,13 @@ SKIP_COMMIT_KEYWORD="--wip--"
 ################################################################################
 
 REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+GIT_DIR=$(git rev-parse --git-dir 2>/dev/null || echo "$REPO_ROOT/.git")
 PROMPT_FILE="$REPO_ROOT/$REVIEW_DIR/$PROMPT_FILE_NAME"
+
+# rebase 과정에서 생성되는 커밋에는 훅 실행 생략
+if [ -d "$GIT_DIR/rebase-merge" ] || [ -d "$GIT_DIR/rebase-apply" ] || [[ "${GIT_REFLOG_ACTION:-}" == rebase* ]]; then
+    exit 0
+fi
 
 if [ -f "$PROMPT_FILE" ]; then
     REVIEW_PROMPT=$(cat "$PROMPT_FILE")
