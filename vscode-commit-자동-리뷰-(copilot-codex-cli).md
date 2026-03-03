@@ -31,7 +31,8 @@ PROMPT_FILE_NAME="prompt.md"
 REVIEW_FILE_PREFIX="REVIEW"
 
 # 리뷰 프롬프트 (프롬프트 파일 없을 때 사용되는 기본값)
-DEFAULT_REVIEW_PROMPT="내 마지막 커밋 변경사항에 대한 리뷰를 해줘. 커밋에 포함된 내용 위주로 리뷰해주고, 버그를 중점적으로 찾아줘."
+# $commit$ 은 마지막 커밋 해시로 치환됨
+DEFAULT_REVIEW_PROMPT="내 커밋(hash: $commit$) 변경사항에 대한 리뷰를 해줘. 커밋에 포함된 내용 위주로 리뷰해주고, 버그를 중점적으로 찾아줘."
 
 # 리뷰 생략할 커밋 메시지 (아래 내용이 포함되는 경우 리뷰 생략)
 SKIP_COMMIT_KEYWORD="--wip--"
@@ -50,14 +51,18 @@ if [ -d "$GIT_DIR/rebase-merge" ] || [ -d "$GIT_DIR/rebase-apply" ] || [[ "${GIT
     exit 0
 fi
 
+COMMIT_ID=$(git rev-parse --short HEAD 2>/dev/null || echo "unknown")
+COMMIT_HASH=$(git rev-parse HEAD 2>/dev/null || echo "$COMMIT_ID")
+TS=$(date +"%y%m%d-%H%M")
+
 if [ -f "$PROMPT_FILE" ]; then
     REVIEW_PROMPT=$(cat "$PROMPT_FILE")
 else
     REVIEW_PROMPT="$DEFAULT_REVIEW_PROMPT"
 fi
 
-COMMIT_ID=$(git rev-parse --short HEAD 2>/dev/null || echo "unknown")
-TS=$(date +"%y%m%d-%H%M")
+# 리뷰 프롬프트 내 $commit$ 을을 마지막 커밋 해시로 치환
+REVIEW_PROMPT="${REVIEW_PROMPT//\$commit\$/$COMMIT_HASH}"
 
 REVIEW_DIR="$REPO_ROOT/$REVIEW_DIR"
 mkdir -p "$REVIEW_DIR"
