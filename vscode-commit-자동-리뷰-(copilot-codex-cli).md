@@ -1,7 +1,11 @@
-`.git/hooks/post-commit`에 아래 내용 입력
+## 방법
+1. `.git/hooks/post-commit`에 아래 코드 저장
+1. 실행 권한 부여: `chmod +x .git/hooks/post-commit`
+1. `codex` 또는 `copilot` cli 설치: `npm i -g @openai/codex`
+1. `codex` 입력하여 계정 등 설정
 
-(실행 권한(`chmod +x .git/hooks/post-commit`) 필요)
 
+## hook 코드
 ```bash
 #!/bin/bash
 
@@ -22,17 +26,17 @@ DEFAULT_MODEL="gpt-5.3-codex"
 LARGE_CHANGE_MODEL="gpt-5.3-codex"
 LARGE_MODEL_LINE_THRESHOLD=50
 
-# 유지할 리뷰 개수
-KEEP_COUNT=10
-
 # 사용할 디렉토리 및 파일명
 REVIEW_DIR=".review"
 PROMPT_FILE_NAME="prompt.md"
 REVIEW_FILE_PREFIX="REVIEW"
 
+# 유지할 리뷰 파일 개수
+KEEP_COUNT=10
+
 # 리뷰 프롬프트 (프롬프트 파일 없을 때 사용되는 기본값)
 # $commit$ 은 마지막 커밋 해시로 치환됨
-DEFAULT_REVIEW_PROMPT="내 커밋(hash: $commit$) 변경사항에 대한 리뷰를 해줘. 커밋에 포함된 내용 위주로 리뷰해주고, 버그를 중점적으로 찾아줘."
+DEFAULT_REVIEW_PROMPT="내 커밋(hash: $commit$) 변경사항에 대해서 리뷰해줘. (커밋에 포함되지 않은 코드는 리뷰 대상 아님) 버그와 논리적 오류를 중점적으로 찾아줘."
 
 # 리뷰 생략할 커밋 메시지 (아래 내용이 포함되는 경우 리뷰 생략)
 SKIP_COMMIT_KEYWORD="--wip--"
@@ -116,9 +120,9 @@ code "$REVIEW_FILE_PATH"
 # 에이전트에 따라 분기해서 비동기(detached)로 실행
 # 리뷰 종료 후에도 에디터로 열기
 if [ "${AGENT,,}" = "copilot" ]; then
-    setsid nohup bash -c "copilot --model \"$MODEL\" -p '$REVIEW_PROMPT' >> \"$REVIEW_FILE_PATH\" 2>&1; code --goto \"${REVIEW_FILE_PATH}:999999\"" >/dev/null 2>&1 &
+    setsid nohup bash -c "out=\$(copilot --model \"$MODEL\" -p '$REVIEW_PROMPT' 2>>\"$REVIEW_FILE_PATH\"); for i in \$(seq 1 20); do printf '\\n' >> \"$REVIEW_FILE_PATH\"; done; printf '%s' \"\$out\" >> \"$REVIEW_FILE_PATH\"; code --goto \"${REVIEW_FILE_PATH}:999999\"" >/dev/null 2>&1 &
 elif [ "${AGENT,,}" = "codex" ]; then
-    setsid nohup bash -c "codex exec --model \"$MODEL\" '$REVIEW_PROMPT' >> \"$REVIEW_FILE_PATH\" 2>&1; code --goto \"${REVIEW_FILE_PATH}:999999\"" >/dev/null 2>&1 &
+    setsid nohup bash -c "out=\$(codex exec --model \"$MODEL\" '$REVIEW_PROMPT' 2>>\"$REVIEW_FILE_PATH\"); for i in \$(seq 1 20); do printf '\\n' >> \"$REVIEW_FILE_PATH\"; done; printf '%s' \"\$out\" >> \"$REVIEW_FILE_PATH\"; code --goto \"${REVIEW_FILE_PATH}:999999\"" >/dev/null 2>&1 &
 fi
 
 AGENT_PID=$!
