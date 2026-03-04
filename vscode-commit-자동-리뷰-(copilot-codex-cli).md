@@ -1,8 +1,8 @@
 ## 방법
+1. `codex` 또는 `copilot` cli 설치: `npm i -g @openai/codex`
+1. 프로젝트 루트에서 `codex` 입력하여 계정 등 설정
 1. `.git/hooks/post-commit`에 아래 코드 저장
 1. 실행 권한 부여: `chmod +x .git/hooks/post-commit`
-1. `codex` 또는 `copilot` cli 설치: `npm i -g @openai/codex`
-1. `codex` 입력하여 계정 등 설정
 
 
 ## hook 코드
